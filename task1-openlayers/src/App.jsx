@@ -88,7 +88,6 @@ function App() {
       zoom: 12,
     });
     
-    // Bunu bilmiyorum bana anlatman gerekiyor 
     const overlay = new Overlay({
       element: popupRef.current,
       positioning: "bottom-center",
