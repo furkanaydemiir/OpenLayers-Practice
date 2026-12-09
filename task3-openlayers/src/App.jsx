@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Style, Fill, Stroke, Circle as CircleStyle } from "ol/style";
+
 import Map from "ol/Map";
 import View from "ol/View";
 import TileLayer from "ol/layer/Tile";
@@ -12,12 +14,42 @@ import GeoJSON from "ol/format/GeoJSON";
 import { fromLonLat } from "ol/proj";
 import { unByKey } from "ol/Observable";
 import { getUid } from "ol/util";
+
 import "ol/ol.css";
 
 const format = new GeoJSON();
 const projections = {
   dataProjection: "EPSG:4326", // kaydedilen veri
   featureProjection: "EPSG:3857", // haritadaki veri
+};
+const colors = {
+  park: "#2e7d32",
+  bina: "#c62828",
+  yol: "#616161",
+};
+
+const getStyle = (feature) => {
+  const type = feature.getGeometry().getType();
+  const color = colors[feature.get("category")] ?? "#1565c0";
+
+  if (type == "Point") {
+    return new Style({
+      image: new CircleStyle({
+        radius: 7,
+        fill: new Fill({ color }),
+        stroke: new Stroke({ color: "#fff", width: 2 }),
+      }),
+    });
+  }
+  if (type == "LineString") {
+    return new Style({
+      stroke: new Stroke({ color, width: 4 }),
+    });
+  }
+  return new Style({
+    stroke: new Stroke({ color, width: 2 }),
+    fill: new Fill({ color: color + "55" }),
+  });
 };
 
 function App() {
@@ -26,7 +58,27 @@ function App() {
   const sourceRef = useRef(null); // VectorSource
   const [activeTool, setActiveTool] = useState(""); // "" = seçme modu
   const [selected, setSelected] = useState(null); // seçili feature
+  const [href,setHref] = useState(null);
+  const exportGeoJSON = () => {
+    const geoJSON = format.writeFeatures(
+      sourceRef.current.getFeatures(),
+      projections,
+    );
+    const blob = new Blob([geoJSON], { type: "application/geo+json" });
+    setHref(URL.createObjectURL(blob));
+  };
+   
 
+   const importGeoJSON = async(e) =>{
+    const file = e.target.files[0];
+    if(!file) return
+    const metin = await file.text();
+
+    sourceRef.current.addFeatures(format.readFeatures(metin,projections));
+
+    e.target.value("")
+
+   }
   // 1) Haritayı kur, kayıtlı veriyi yükle
   useEffect(() => {
     const source = new VectorSource();
@@ -40,6 +92,7 @@ function App() {
         format.writeFeatures(source.getFeatures(), projections),
       );
     };
+
     source.on("addfeature", save);
     source.on("changefeature", save);
     source.on("removefeature", save);
@@ -48,7 +101,7 @@ function App() {
       target: mapRef.current,
       layers: [
         new TileLayer({ source: new OSM() }),
-        new VectorLayer({ source }),
+        new VectorLayer({ source, style: getStyle }),
       ],
       view: new View({ center: fromLonLat([35, 39]), zoom: 6 }),
     });
@@ -69,7 +122,7 @@ function App() {
       activeTool === "Modify"
         ? new Modify({ source })
         : new Draw({ source, type: activeTool });
-    const snap = new Snap({ source }); // diğerinden sonra eklenmeli
+    const snap = new Snap({ source }); // Çizim veya düzenleme yaparken ilecin yakınındaki bir feature'ın köşesinee veya kenarına yapışmasını sağlayan etkileşim.
 
     map.addInteraction(tool);
     map.addInteraction(snap);
@@ -118,7 +171,15 @@ function App() {
           <option value="Modify">Düzenle</option>
         </select>
       </div>
-
+      <div style={{ position: "absolute", top: 10, left: 45 }}>
+        <button
+          onClick={exportGeoJSON}
+        >
+          <a href={href} download={"veri.geojson"}>GeoJSON dışarı aktar</a>
+        </button>
+      
+          <input onChange={(e)=>importGeoJSON(e)} style={{marginLeft:"12px"}} accept=".geojson,.json" type="file" />
+      </div>
       {selected && (
         // key: başka geometri seçilince form yeni değerlerle açılır
         <div
