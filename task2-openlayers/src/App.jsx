@@ -44,7 +44,6 @@ function App() {
   const [hoverInfo, setHoverInfo] = useState(null); // üzerine gelinen il (bilgi kutusu)
 
   useEffect(() => {
-    // Üzerine gelinen il. Ekranda gösterilmediği için state değil, normal değişken.
     let hovered = null;
 
     const osmLayer = new TileLayer({ source: new OSM() });
